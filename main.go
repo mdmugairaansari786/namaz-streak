@@ -944,6 +944,7 @@ type PageData struct {
 
 	ChartTitle string
 	ChartNote  string
+	ChartWidth float64
 	Bars       []BarDay
 	PerTitle   string
 	PerStats   []PrayerStat
@@ -1089,6 +1090,7 @@ func buildPageData(tab, logDate, calMonth, lang, skyOverride string) PageData {
 	}
 
 	span := 0
+	totalDays := 30
 	if f0 != "" {
 		tNow, _ := time.Parse("2006-01-02", t)
 		tFirst, _ := time.Parse("2006-01-02", f0)
@@ -1097,6 +1099,12 @@ func buildPageData(tab, logDate, calMonth, lang, skyOverride string) PageData {
 			span = 30
 		} else if diff > 0 {
 			span = diff
+		}
+		if diff > totalDays {
+			totalDays = diff
+		}
+		if totalDays > 365 {
+			totalDays = 365
 		}
 	}
 
@@ -1130,26 +1138,27 @@ func buildPageData(tab, logDate, calMonth, lang, skyOverride string) PageData {
 	}
 
 	var bars []BarDay
-	W, L, T, B := 600.0, 24.0, 8.0, 24.0
-	bw := (W - L) / 30.0
+	L, T, B := 24.0, 8.0, 24.0
+	bw := 19.2
+	W := L + float64(totalDays)*bw
 	u := (190.0 - T - B) / 5.0
 	gap := 2.0
 	segH := u - gap
 	baseY := 190.0 - B
 
-	for i := 0; i < 30; i++ {
-		k := addDays(t, i-29)
+	for i := 0; i < totalDays; i++ {
+		k := addDays(t, i-(totalDays-1))
 		v := getDay(k)
 		w := bw * 0.66
 		x := L + float64(i)*bw + (bw-w)/2
 		lbl := ""
 		show := false
-		if i == 0 || i == 10 || i == 20 {
+		if i == totalDays-1 {
+			lbl = "Today"
+			show = true
+		} else if i%10 == 0 {
 			tk, _ := time.Parse("2006-01-02", k)
 			lbl = tk.Format("2 Jan")
-			show = true
-		} else if i == 29 {
-			lbl = "Today"
 			show = true
 		}
 
@@ -1364,6 +1373,7 @@ func buildPageData(tab, logDate, calMonth, lang, skyOverride string) PageData {
 		HadithIsRTL:     hIsRTL,
 		ChartTitle:      chartTitle,
 		ChartNote:       chartNote,
+		ChartWidth:      W,
 		Bars:            bars,
 		PerTitle:        perTitle,
 		PerStats:        perStats,
@@ -1413,6 +1423,7 @@ func renderLangSwap(w http.ResponseWriter, id, endpoint, text, nextLang, label, 
 }
 
 func main() {
+	time.Local = time.FixedZone("IST", 5*3600+30*60)
 	loadData()
 	var err error
 	tmpl, err = template.ParseFiles("templates/index.html")

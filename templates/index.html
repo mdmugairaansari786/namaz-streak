@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Nastaliq+Urdu:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/style.css?v=5">
+<link rel="stylesheet" href="/static/style.css?v=6">
 <script src="https://unpkg.com/htmx.org@1.9.12"></script>
 </head>
 <body hx-boost="true" hx-target="body" hx-swap="outerHTML">
@@ -135,24 +135,26 @@
 
   <section class="sec">
     <div class="wrap">
-      <p class="kick">Last 30 days</p>
+      <p class="kick">History (scroll left for older days)</p>
       <h2>{{.ChartTitle}}</h2>
       <p class="note">{{.ChartNote}}</p>
-      <svg id="chart" viewBox="0 0 600 190">
-        {{range .Bars}}
-          {{if .IsEmpty}}
-            <rect x="{{.X}}" y="163" width="{{.W}}" height="3" rx="1" class="be"/>
-          {{else}}
-            {{$bx := .X}}{{$bw := .W}}
-            {{range .Segments}}
-              <rect x="{{$bx}}" y="{{.Y}}" width="{{$bw}}" height="{{.H}}" rx="2" class="{{.Class}}"><title>{{.Title}}</title></rect>
+      <div class="chart-scroll" id="chartScroll">
+        <svg id="chart" width="{{.ChartWidth}}" height="190" viewBox="0 0 {{.ChartWidth}} 190">
+          {{range .Bars}}
+            {{if .IsEmpty}}
+              <rect x="{{.X}}" y="163" width="{{.W}}" height="3" rx="1" class="be"/>
+            {{else}}
+              {{$bx := .X}}{{$bw := .W}}
+              {{range .Segments}}
+                <rect x="{{$bx}}" y="{{.Y}}" width="{{$bw}}" height="{{.H}}" rx="2" class="{{.Class}}"><title>{{.Title}}</title></rect>
+              {{end}}
+            {{end}}
+            {{if .ShowLabel}}
+              <text x="{{.X}}" y="184" class="tx">{{.Label}}</text>
             {{end}}
           {{end}}
-          {{if .ShowLabel}}
-            <text x="{{.X}}" y="184" class="tx">{{.Label}}</text>
-          {{end}}
-        {{end}}
-      </svg>
+        </svg>
+      </div>
     </div>
   </section>
 
@@ -306,6 +308,9 @@
   }
   tick();
   window._namazTimer = setInterval(tick, 1000);
+
+  var cs = document.getElementById("chartScroll");
+  if (cs) cs.scrollLeft = cs.scrollWidth;
 })();
 </script>
 </body>
