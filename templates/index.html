@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Namaz streak</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Nastaliq+Urdu:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css?v=5">
+<script src="https://unpkg.com/htmx.org@1.9.12"></script>
+</head>
+<body hx-boost="true" hx-target="body" hx-swap="outerHTML">
+
+{{if eq .Tab "overview"}}
+<main>
+  <header class="hero sky-{{.SkyPhase}}">
+    <div class="sky-fx" aria-hidden="true">
+      <span class="star s1"></span><span class="star s2"></span><span class="star s3"></span>
+      <span class="star s4"></span><span class="star s5"></span><span class="star s6"></span>
+      <span class="star s7"></span><span class="star s8"></span><span class="star s9"></span>
+      <span class="cloud c1"></span><span class="cloud c2"></span>
+    </div>
+
+    <div class="wrap sky-inner">
+      <div class="top">
+        <div class="brand">Namaz streak · {{.City}}{{if .Hijri}} · <span class="hijri">{{.Hijri}}</span>{{end}}</div>
+        <div class="sky-bar" aria-label="Preview sky time">
+          <a href="/?tab=overview&lang={{.Lang}}" class="{{if eq .SkyOverride ""}}on{{end}}">Auto</a>
+          <a href="/?tab=overview&lang={{.Lang}}&sky=fajr" class="{{if eq .SkyOverride "fajr"}}on{{end}}">Fajr</a>
+          <a href="/?tab=overview&lang={{.Lang}}&sky=zuhr" class="{{if eq .SkyOverride "zuhr"}}on{{end}}">Zuhr</a>
+          <a href="/?tab=overview&lang={{.Lang}}&sky=asr" class="{{if eq .SkyOverride "asr"}}on{{end}}">Asr</a>
+          <a href="/?tab=overview&lang={{.Lang}}&sky=maghrib" class="{{if eq .SkyOverride "maghrib"}}on{{end}}">Maghrib</a>
+          <a href="/?tab=overview&lang={{.Lang}}&sky=isha" class="{{if eq .SkyOverride "isha"}}on{{end}}">Isha</a>
+        </div>
+      </div>
+
+      <div class="hgrid">
+        <div>
+          <div class="big">{{.Streak}}</div>
+          <h1>{{.Headline}}</h1>
+          <p class="sub">{{.Subline}}</p>
+          <div class="chips">
+            <div class="chip"><b>{{.Best}}</b><span>best streak</span></div>
+            <div class="chip"><b>{{.OnTimeRun}}</b><span>on-time run</span></div>
+            <div class="chip"><b>{{.TodayCnt}}/5</b><span>today</span></div>
+            <div class="chip"><b>{{.TotalQaza}}</b><span>total qaza</span></div>
+          </div>
+        </div>
+        <div>
+          <svg id="arc" viewBox="0 0 368 178" role="group" aria-label="Today's five prayers">
+            <defs>
+              <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="{{.SunGlow}}" stop-opacity=".92"/>
+                <stop offset="0.5" stop-color="{{.SunGlow}}" stop-opacity=".32"/>
+                <stop offset="1" stop-color="{{.SunGlow}}" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#e3ecff" stop-opacity=".42"/>
+                <stop offset="1" stop-color="#e3ecff" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <line x1="0" x2="360" y1="128" y2="128" stroke="#ffffff" stroke-opacity=".30"/>
+            <path d="M30 128 A150 100 0 0 1 330 128" fill="none" stroke="#ffffff" stroke-opacity=".46" stroke-width="2"/>
+
+            <!-- Fixed top-right celestial spot (same clean position for Sun & Moon, zero overlap) -->
+            {{if .IsDay}}
+              <circle cx="340" cy="26" r="28" fill="url(#sunGlow)"/>
+              <circle cx="340" cy="26" r="10.5" fill="{{.SunCore}}"/>
+            {{else}}
+              <circle cx="340" cy="26" r="26" fill="url(#moonGlow)"/>
+              <path d="M336 14A13.5 13.5 0 1 0 350 33.5A10.5 10.5 0 1 1 336 14Z" fill="#f7f4e8" opacity=".95"/>
+            {{end}}
+
+            {{range .ArcNodes}}
+            <g class="nd s{{.Status}}{{if .Active}} cur{{end}}" transform="translate({{.X}} {{.Y}})"
+               hx-post="/toggle"
+               hx-vals='{"date":"{{$.Today}}","i":"{{.Index}}","v":"cycle","tab":"overview","lang":"{{$.Lang}}","sky":"{{$.SkyOverride}}"}'>
+              <circle r="22" fill="transparent"/>
+              <circle class="c" r="13.5"/>
+              <path class="ck" d="M-5.5 0l3.8 3.8 7.5-7.5" fill="none" stroke="#0e2e2c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <text x="{{.LabelX}}" y="{{.LabelY}}" text-anchor="{{.Anchor}}">{{.Name}}</text>
+            </g>
+            {{end}}
+
+            <!-- Compact, subtle window & countdown centered between Fajr and Isha -->
+            <text x="180" y="146" text-anchor="middle" class="arc-win">{{.ActiveName}} · {{.ActiveWindow}}</text>
+            {{if .ActiveDone}}
+              <text x="180" y="160" text-anchor="middle" class="arc-sub done">✓ Done · {{.NextInfo}}</text>
+            {{else}}
+              <text x="180" y="160" text-anchor="middle" class="arc-sub">{{.ActiveName}} ends in <tspan id="cd-timer" data-end="{{.TargetUnixMs}}">{{.CountdownInit}}</tspan></text>
+            {{end}}
+          </svg>
+          <p class="arccap">Tap a prayer: once <i class="sw o"></i>on time, twice <i class="sw q"></i>qaza</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="qs">
+    <div class="wrap">
+      <div class="insp-grid">
+        <div>
+          <h2>Daily Ayat</h2>
+          <article class="qc">
+            <p class="ar" lang="ar">{{.Ayat.Ar}}</p>
+            <div class="meaning-row" id="ayat-meaning">
+              <p class="en{{if .IsRTL}} ur{{end}}"{{if .IsRTL}} dir="rtl" lang="ur"{{end}}>{{.Meaning}}</p>
+              <button class="lang-btn" title="Switch language"
+                      hx-get="/ayat-lang?lang={{.NextLang}}"
+                      hx-target="#ayat-meaning"
+                      hx-swap="outerHTML">{{.LangLabel}}</button>
+            </div>
+            <p class="ref">{{.Ayat.Ref}}</p>
+          </article>
+        </div>
+
+        <div>
+          <h2>Daily Hadith</h2>
+          <article class="qc">
+            <p class="ar" lang="ar">{{.Hadith.Ar}}</p>
+            <div class="meaning-row" id="hadith-meaning">
+              <p class="en{{if .HadithIsRTL}} ur{{end}}"{{if .HadithIsRTL}} dir="rtl" lang="ur"{{end}}>{{.HadithMeaning}}</p>
+              <button class="lang-btn" title="Switch language"
+                      hx-get="/hadith-lang?lang={{.HadithNextLang}}"
+                      hx-target="#hadith-meaning"
+                      hx-swap="outerHTML">{{.HadithLangLabel}}</button>
+            </div>
+            <p class="ref">{{.Hadith.Ref}}</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <p class="kick">Last 30 days</p>
+      <h2>{{.ChartTitle}}</h2>
+      <p class="note">{{.ChartNote}}</p>
+      <svg id="chart" viewBox="0 0 600 190">
+        {{range .Bars}}
+          {{if .IsEmpty}}
+            <rect x="{{.X}}" y="163" width="{{.W}}" height="3" rx="1" class="be"/>
+          {{else}}
+            {{$bx := .X}}{{$bw := .W}}
+            {{range .Segments}}
+              <rect x="{{$bx}}" y="{{.Y}}" width="{{$bw}}" height="{{.H}}" rx="2" class="{{.Class}}"><title>{{.Title}}</title></rect>
+            {{end}}
+          {{end}}
+          {{if .ShowLabel}}
+            <text x="{{.X}}" y="184" class="tx">{{.Label}}</text>
+          {{end}}
+        {{end}}
+      </svg>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <p class="kick">Each prayer, last 30 days</p>
+      <h2>{{.PerTitle}}</h2>
+      <div class="per">
+        {{range .PerStats}}
+        <div class="prow">
+          <b>{{.Name}}{{if .NeedsCare}}<small>needs care</small>{{end}}</b>
+          <div class="track">
+            <i class="o" {{.OnStyle}}></i>
+            <i class="q" {{.QazaStyle}}></i>
+          </div>
+          <span class="pc">{{.TotalPct}}%</span>
+        </div>
+        {{end}}
+      </div>
+    </div>
+  </section>
+</main>
+{{end}}
+
+{{if eq .Tab "log"}}
+<main>
+  <header class="band sky-{{.SkyPhase}}">
+    <div class="wrap sky-inner">
+      <div class="dnav">
+        <a class="rnd" href="/?tab=log&date={{.LogPrev}}&sky={{.SkyOverride}}">‹</a>
+        <div class="dlabel">
+          <h1>{{.LogTitle}}</h1>
+          <p class="sub">{{.LogSub}}</p>
+        </div>
+        {{if .LogNextDis}}
+          <button class="rnd" disabled>›</button>
+        {{else}}
+          <a class="rnd" href="/?tab=log&date={{.LogNext}}&sky={{.SkyOverride}}">›</a>
+        {{end}}
+      </div>
+      <div class="prog">
+        <div class="pbar-seg" aria-label="{{.LogCount}} of 5 prayers">
+          {{range .LogSegments}}<i class="seg-s{{.}}"></i>{{end}}
+        </div>
+        <span>{{.LogCount}} of 5</span>
+      </div>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="plist">
+      {{range .LogRows}}
+      <div class="pr{{if .Active}} pr-active{{end}}">
+        <div class="pn">
+          <div>
+            <div class="pn-top"><b>{{.Name}}</b><span class="ar" lang="ar">{{.Arabic}}</span>{{if .Active}}<span class="now-tag">Now</span>{{end}}</div>
+            <div class="pwin">{{.Window}}</div>
+          </div>
+        </div>
+        <div class="seg">
+          <button data-v="1" aria-pressed="{{eq .Status "1"}}"
+                  hx-post="/toggle"
+                  hx-vals='{"date":"{{$.LogDate}}","i":"{{.Index}}","v":"1","tab":"log","sky":"{{$.SkyOverride}}"}'>On time</button>
+          <button data-v="2" aria-pressed="{{eq .Status "2"}}"
+                  hx-post="/toggle"
+                  hx-vals='{"date":"{{$.LogDate}}","i":"{{.Index}}","v":"2","tab":"log","sky":"{{$.SkyOverride}}"}'>Qaza</button>
+        </div>
+      </div>
+      {{end}}
+    </div>
+    <div class="acts">
+      <button class="btn" {{if .AllOnDis}}disabled{{end}}
+              hx-post="/all-on" hx-vals='{"date":"{{.LogDate}}","sky":"{{.SkyOverride}}"}'>Mark all five on time</button>
+      {{if ne .LogDate .Today}}
+        <a class="btn ghost" href="/?tab=log&date={{.Today}}&sky={{.SkyOverride}}">Back to today</a>
+      {{end}}
+    </div>
+  </div>
+</main>
+{{end}}
+
+{{if eq .Tab "calendar"}}
+<main>
+  <header class="band sky-{{.SkyPhase}}">
+    <div class="wrap sky-inner">
+      <div class="dnav">
+        <a class="rnd" href="/?tab=calendar&month={{.CalPrev}}&sky={{.SkyOverride}}">‹</a>
+        <div class="dlabel">
+          <h1>{{.CalTitle}}</h1>
+          <p class="sub">{{.CalSub}}</p>
+        </div>
+        {{if .CalNextDis}}
+          <button class="rnd" disabled>›</button>
+        {{else}}
+          <a class="rnd" href="/?tab=calendar&month={{.CalNext}}&sky={{.SkyOverride}}">›</a>
+        {{end}}
+      </div>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="dow"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+    <div class="cal">
+      {{range .CalDays}}
+        {{if .Empty}}
+          <span></span>
+        {{else if .Future}}
+          <button class="{{.Class}}" disabled><b>{{.DayNum}}</b></button>
+        {{else}}
+          <a class="{{.Class}}" href="/?tab=log&date={{.Date}}&sky={{$.SkyOverride}}">
+            <b>{{.DayNum}}</b>
+            <span class="dots">{{range .Dots}}<i class="{{.}}"></i>{{end}}</span>
+          </a>
+        {{end}}
+      {{end}}
+    </div>
+    <p class="hint">Gold days: all five on time · Teal days: mixed with qaza · Faded border: all five qaza (breaks streak).</p>
+
+    <div class="backup-row">
+      <a class="btn ghost" href="/export" hx-boost="false">Export Backup (.json)</a>
+      <form action="/import" method="post" enctype="multipart/form-data" hx-boost="false" class="import-form">
+        <label class="btn ghost" for="import-file">Import Backup</label>
+        <input id="import-file" type="file" name="backup" accept=".json" onchange="this.form.submit()" hidden>
+      </form>
+    </div>
+  </div>
+</main>
+{{end}}
+
+<nav class="tabs" aria-label="Sections">
+  <a href="/?tab=overview&sky={{.SkyOverride}}" aria-current="{{if eq .Tab "overview"}}page{{else}}false{{end}}">
+    <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Overview
+  </a>
+  <a href="/?tab=log&sky={{.SkyOverride}}" aria-current="{{if eq .Tab "log"}}page{{else}}false{{end}}">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Log
+  </a>
+  <a href="/?tab=calendar&sky={{.SkyOverride}}" aria-current="{{if eq .Tab "calendar"}}page{{else}}false{{end}}">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar
+  </a>
+</nav>
+
+<script>
+(function(){
+  if (window._namazTimer) clearInterval(window._namazTimer);
+  function tick(){
+    var el = document.getElementById("cd-timer");
+    if (!el) return;
+    var diff = Math.max(0, Math.floor((Number(el.dataset.end) - Date.now()) / 1000));
+    var h = String(Math.floor(diff / 3600)).padStart(2, "0");
+    var m = String(Math.floor((diff % 3600) / 60)).padStart(2, "0");
+    var s = String(diff % 60).padStart(2, "0");
+    el.textContent = h + ":" + m + ":" + s;
+  }
+  tick();
+  window._namazTimer = setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
